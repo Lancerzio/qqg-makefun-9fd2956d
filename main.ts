@@ -43,7 +43,7 @@ function shortestFound(facelets) {
     for (const reversed of [false,true]) {
       if (best?.length === 0) return best;
       const {moves} = solve(reversed ? inverse(view) : view, {
-        maxLength: best ? best.length-1 : 24, nodes: 1800000
+        maxLength: best ? best.length-1 : 24, nodes: 6000000
       });
       if (!moves) continue;
       if (reversed) moves.reverse();
