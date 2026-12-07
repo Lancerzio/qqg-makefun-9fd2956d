@@ -317,6 +317,7 @@ export function solve(cube, { maxLength = 22, nodes = Infinity, first = false } 
   let bestLen = maxLength + 1;
   let spent = 0;
   let stop = false;
+  let exitLimit = Infinity;
 
   const dist1 = (flip, twist, slice) => Math.max(T.sliceFlip[N_SLICE1 * flip + slice], T.sliceTwist[N_SLICE1 * twist + slice]);
   const dist2 = (urtodf, urftodlf, frtobr, parity) =>
@@ -334,12 +335,15 @@ export function solve(cube, { maxLength = 22, nodes = Infinity, first = false } 
       const m = next[k];
       path[depth] = m;
       if (phase2(depth + 1, togo - 1, T.URtoDF[urtodf * 18 + m], T.URFtoDLF[urftodlf * 18 + m], T.FRtoBR[frtobr * 18 + m], PARITY_MOVE[parity][m], (m / 3) | 0)) return true;
-      if (stop) return false;
+      if (stop || spent >= exitLimit) return false;
     }
     return false;
   }
 
   function startPhase2(d1) {
+    // Keep the initial feasible solution unrestricted. When improving it,
+    // share the direction's node budget among multiple subgroup entries.
+    exitLimit = first ? Infinity : spent + 5000;
     let urftodlf = urftodlf0;
     let frtobr = frtobr0;
     let parity = parity0;
@@ -363,7 +367,7 @@ export function solve(cube, { maxLength = 22, nodes = Infinity, first = false } 
         if (first) stop = true;
         return;
       }
-      if (stop) return;
+      if (stop || spent >= exitLimit) return;
     }
   }
 
