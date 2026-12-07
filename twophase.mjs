@@ -323,19 +323,34 @@ export function solve(cube, { maxLength = 22, nodes = Infinity, first = false } 
   const dist2 = (urtodf, urftodlf, frtobr, parity) =>
     Math.max(T.sliceURtoDFParity[(N_SLICE2 * urtodf + frtobr) * 2 + parity], T.sliceURFtoDLFParity[(N_SLICE2 * urftodlf + frtobr) * 2 + parity]);
 
-  function phase2(depth, togo, urtodf, urftodlf, frtobr, parity, last) {
+  function phase2(depth, togo, urtodf, urftodlf, frtobr, parity, last, bound) {
     if (++spent > nodes) {
       stop = true;
       return false;
     }
-    if (togo === 0) return dist2(urtodf, urftodlf, frtobr, parity) === 0;
-    if (dist2(urtodf, urftodlf, frtobr, parity) > togo) return false;
+    if (bound > togo) return false;
+    if (togo === 0) return true;
     const next = NEXT2[last];
+    // Each pruning distance changes by at most one move, as does their max.
+    // A bit per index preserves the original move order within each bound.
+    let lower = 0, equal = 0, higher = 0;
     for (let k = 0; k < next.length; k++) {
       const m = next[k];
-      path[depth] = m;
-      if (phase2(depth + 1, togo - 1, T.URtoDF[urtodf * 18 + m], T.URFtoDLF[urftodlf * 18 + m], T.FRtoBR[frtobr * 18 + m], PARITY_MOVE[parity][m], (m / 3) | 0)) return true;
-      if (stop || spent >= exitLimit) return false;
+      const estimate = dist2(T.URtoDF[urtodf * 18 + m], T.URFtoDLF[urftodlf * 18 + m], T.FRtoBR[frtobr * 18 + m], PARITY_MOVE[parity][m]);
+      if (estimate < bound) lower |= 1 << k;
+      else if (estimate === bound) equal |= 1 << k;
+      else higher |= 1 << k;
+    }
+    for (let delta = -1; delta <= 1; delta++) {
+      let mask = delta < 0 ? lower : delta === 0 ? equal : higher;
+      while (mask) {
+        const k = 31 - Math.clz32(mask & -mask);
+        mask &= mask - 1;
+        const m = next[k];
+        path[depth] = m;
+        if (phase2(depth + 1, togo - 1, T.URtoDF[urtodf * 18 + m], T.URFtoDLF[urftodlf * 18 + m], T.FRtoBR[frtobr * 18 + m], PARITY_MOVE[parity][m], (m / 3) | 0, bound + delta)) return true;
+        if (stop || spent >= exitLimit) return false;
+      }
     }
     return false;
   }
@@ -361,7 +376,7 @@ export function solve(cube, { maxLength = 22, nodes = Infinity, first = false } 
     const last = d1 === 0 ? 6 : (path[d1 - 1] / 3) | 0;
     const d2min = dist2(urtodf, urftodlf, frtobr, parity);
     for (let d2 = d2min; d1 + d2 < bestLen; d2++) {
-      if (phase2(d1, d2, urtodf, urftodlf, frtobr, parity, last)) {
+      if (phase2(d1, d2, urtodf, urftodlf, frtobr, parity, last, d2min)) {
         best = Array.from(path.subarray(0, d1 + d2));
         bestLen = d1 + d2;
         if (first) stop = true;
